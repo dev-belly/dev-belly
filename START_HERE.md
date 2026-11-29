@@ -126,6 +126,16 @@ shows one new decision and a change from **In review · v1** to
 **Resolved · Escalated · v2**. Expand **Inspect new actions** to see the reason
 and evidence reference. The two downloads contain the queue and review journal
 needed to reproduce the comparison.
+
+Click **Download comparison receipt** in the public example or local reader.
+Save the JSON with both ZIPs and use their filenames in this command.
+
+```bash
+creditvintage compare-reviews baseline.zip current.zip --check-receipt comparison.json
+```
+
+The command replays both ZIPs and returns `receipt_verified` as `true` when
+the digests, event counts and case changes match the receipt.
 [Delivery walkthrough](https://github.com/dev-belly/CreditVintage/blob/main/docs/REVIEW_DELIVERY.md).
 
 ### LedgerX reconciliation workbench
