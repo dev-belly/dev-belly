@@ -112,12 +112,11 @@ deliveries** to download the earlier snapshot using **Download baseline ZIP**.
 Copy the two SHA-256 digests from **Snapshot checkpoints**.
 [Completed sample](https://dev-belly.github.io/CreditVintage/review/#evidence).
 
-In the current CreditVintage checkout with a Python 3.12+ virtual environment
-active, install the project and start the local reader.
+Install the CreditVintage 0.9.0 wheel in a Python 3.12+ virtual environment.
+Start the reader from the same environment. [Wheel installation](https://github.com/dev-belly/CreditVintage/blob/v0.9.0/docs/releases/v0.9.0.md).
 
 ```bash
-python -m pip install -e .
-creditvintage review-web
+python -m creditvintage review-web
 ```
 
 Open the printed loopback URL and expand **Choose deliveries**. Give the reader
@@ -131,7 +130,7 @@ Click **Download comparison receipt** in the public example or local reader.
 Save the JSON with both ZIPs and use their filenames in this command.
 
 ```bash
-creditvintage compare-reviews baseline.zip current.zip --check-receipt comparison.json
+python -m creditvintage compare-reviews baseline.zip current.zip --check-receipt comparison.json
 ```
 
 The command replays both ZIPs and returns `receipt_verified` as `true` when
