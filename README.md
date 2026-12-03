@@ -23,7 +23,7 @@
 
 Personal AI Chat 的本地演示使用固定回复。
 
-Java 与 SQL 工程项目可从 [SpendGate 预算审批台](projects/spendgate/README.md) 开始，数据导入前的批次校验见 [DataGate 数据契约](projects/datagate/README.md)。
+用 [SpendGate 预算审批台](projects/spendgate/README.md) 跑通 Java / PostgreSQL 的并发审批、月末结账和明细导出，再用 [DataGate 数据契约](projects/datagate/README.md) 核对导出金额并生成可重放的交付包。
 
 <a id="selected-work"></a>
 

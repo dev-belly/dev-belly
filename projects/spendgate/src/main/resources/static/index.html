@@ -45,6 +45,23 @@
         <progress id="budget-progress" aria-label="预算使用进度"></progress>
       </div>
     </section>
+    <section class="card period-tools" aria-labelledby="budget-period-title" id="period-tools" hidden>
+      <div class="period-heading">
+        <div>
+          <h2 id="budget-period-title">月度预算</h2>
+          <p class="muted" id="period-note"></p>
+        </div>
+        <label class="filter">预算期 <select id="period-select" aria-label="预算期"></select></label>
+      </div>
+      <div id="reviewer-tools" hidden>
+        <div class="period-reconciliation" id="reconciliation"></div>
+        <div class="actions">
+          <a class="secondary" id="export-csv" download>导出明细 CSV</a>
+          <button class="secondary" id="close-period" type="button">结账</button>
+          <button class="primary" id="open-period" type="button">开启下月</button>
+        </div>
+      </div>
+    </section>
     <div class="desk-grid" id="desk-grid" hidden>
       <section class="card queue" aria-labelledby="queue-title">
         <div class="queue-header">
@@ -54,19 +71,26 @@
             <option value="PENDING">待审批</option>
             <option value="APPROVED">已批准</option>
             <option value="REJECTED">已驳回</option>
+            <option value="WITHDRAWN">已撤回</option>
           </select></label>
         </div>
         <p id="queue-count" class="queue-count"></p>
         <div id="request-list" class="request-list"></div>
+        <nav class="pagination" id="pagination" aria-label="申请分页" hidden>
+          <button class="quiet" type="button" id="previous-page">上一页</button>
+          <span id="page-number" class="muted"></span>
+          <button class="quiet" type="button" id="next-page">下一页</button>
+        </nav>
       </section>
       <section class="card detail" id="detail" aria-labelledby="detail-title" aria-live="polite">
         <h2 id="detail-title">申请详情</h2>
         <div id="request-detail"><p class="muted">选择一条申请查看用途和处理记录。</p></div>
         <form id="decision-form" class="fields" hidden>
-          <label>审批意见 <textarea name="note" maxlength="280" rows="2" required></textarea></label>
+          <label><span id="note-label">审批意见</span> <textarea name="note" maxlength="280" rows="2" required></textarea></label>
           <div class="actions">
-            <button class="primary" type="submit" value="APPROVED">批准</button>
-            <button class="secondary" type="submit" value="REJECTED">驳回</button>
+            <button class="primary" id="approve" type="submit" value="APPROVED">批准</button>
+            <button class="secondary" id="reject" type="submit" value="REJECTED">驳回</button>
+            <button class="secondary" id="withdraw" type="submit" value="WITHDRAWN">撤回申请</button>
           </div>
           <p class="notice error" id="decision-error" role="alert" hidden></p>
         </form>
@@ -84,6 +108,20 @@
         <button type="button" class="secondary" id="close-dialog">取消</button>
       </div>
       <p class="notice error" id="submission-error" role="alert" hidden></p>
+    </form>
+  </dialog>
+  <dialog class="card" id="period-dialog" aria-labelledby="period-dialog-title">
+    <h2 id="period-dialog-title"></h2>
+    <p id="period-dialog-context" class="muted"></p>
+    <form id="period-form" class="fields">
+      <label id="close-note-field">结账说明 <textarea name="note" maxlength="280" rows="2" required></textarea></label>
+      <label id="new-limit-field">预算上限（人民币） <input name="limit" inputmode="decimal"
+          pattern="[0-9]{1,7}(\.[0-9]{1,2})?" maxlength="10" required></label>
+      <div class="actions">
+        <button type="submit" class="primary" id="period-submit">确认</button>
+        <button type="button" class="secondary" id="period-cancel">取消</button>
+      </div>
+      <p class="notice error" id="period-error" role="alert" hidden></p>
     </form>
   </dialog>
 </body>

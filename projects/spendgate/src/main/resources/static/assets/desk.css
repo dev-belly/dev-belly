@@ -37,7 +37,7 @@ a { color: inherit; }
 .page-heading { align-items: end; margin-bottom: 24px; }
 .context { color: var(--accent); font-size: .84rem; font-weight: 700; margin-bottom: 7px; }
 .actions { flex-wrap: wrap; }
-.primary, .secondary, .quiet { border-radius: 10px; border: 1px solid transparent; padding: 8px 16px; font-weight: 650; white-space: nowrap; }
+.primary, .secondary, .quiet { border-radius: 10px; border: 1px solid transparent; padding: 8px 16px; font-weight: 650; white-space: nowrap; text-decoration: none; }
 .primary { color: #fff; background: var(--accent); }
 .primary:hover { background: var(--accent-dark); }
 .secondary { background: var(--white); border-color: var(--edge); color: var(--ink); }
@@ -60,6 +60,14 @@ progress::-webkit-progress-bar { background: #ccded2; }
 progress::-webkit-progress-value { background: #277357; }
 progress::-moz-progress-bar { background: #277357; }
 
+.period-tools { margin-bottom: 22px; padding: 17px 23px; }
+.period-heading, #reviewer-tools, .pagination { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+#reviewer-tools { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.period-reconciliation { font-size: .88rem; color: var(--accent); }
+.period-reconciliation[data-balanced="false"] { color: #90283a; }
+.pagination { border-top: 1px solid var(--edge); padding: 6px 16px; }
+.pagination button:disabled, #close-period:disabled { cursor: default; }
+
 .desk-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 20px; }
 .queue, .detail { overflow: hidden; }
 .queue-header { padding: 20px 22px 4px; }
@@ -79,6 +87,7 @@ progress::-moz-progress-bar { background: #277357; }
 .pill[data-status="PENDING"] { background: #fff0d7; color: #754b10; }
 .pill[data-status="APPROVED"] { background: #d9eee3; color: #13513a; }
 .pill[data-status="REJECTED"] { background: #f9e5e5; color: #882a37; }
+.pill[data-status="WITHDRAWN"] { background: #eaf0fa; color: #354d77; }
 .detail { padding: 21px 24px; }
 .detail > h2 { margin-bottom: 11px; }
 .detail h3 { margin-block: 8px 4px; overflow-wrap: anywhere; }
@@ -98,6 +107,7 @@ textarea { resize: vertical; }
 .fields .notice { margin: 0; }
 dialog { width: min(500px, 100% - 32px); padding: 26px; color: var(--ink); }
 dialog h2 { margin-bottom: 14px; }
+#period-dialog-context { margin-bottom: 13px; }
 dialog::backdrop { background: #10292075; }
 
 .login-body { min-height: 100vh; display: grid; place-items: center; }
@@ -120,6 +130,8 @@ dialog::backdrop { background: #10292075; }
   .budget { display: grid; gap: 14px; padding: 19px 21px; }
   .budget-breakdown { width: 100%; }
   .queue-header, .queue-count, .detail { padding-inline: 16px; }
+  .period-tools { padding-inline: 16px; }
+  #reviewer-tools { flex-wrap: wrap; }
   .request-row { padding-inline: 13px; gap: 8px; }
   .login-layout { grid-template-columns: 1fr; gap: 21px; }
   .login-intro .wordmark { margin-bottom: 12px; }

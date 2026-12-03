@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date
 import hashlib
@@ -10,6 +12,7 @@ NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
 AMOUNT = re.compile(r"-?[0-9]{1,10}\.[0-9]{2}")
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 TYPES = {"text", "date", "amount"}
+MAX_CONTRACT_BYTES = 64 * 1024
 
 
 class ContractError(ValueError):
@@ -65,15 +68,31 @@ class Contract:
     min_rows: int
     max_row_change_percent: int | None
     sha256: str
+    reconcile: Reconciliation | None = None
+
+
+@dataclass(frozen=True)
+class Reconciliation:
+    group: str
+    amount: str
+    allowed_groups: frozenset[str]
+
+
+def read_limited(path: Path, limit: int, label: str) -> bytes:
+    with path.open("rb") as source:
+        data = source.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{label} exceeds the {limit:,}-byte input limit")
+    return data
 
 
 def read_contract(path: Path) -> Contract:
-    with path.open("rb") as source:
-        data = source.read(65_537)
-    if len(data) > 65_536:
-        raise ContractError("contract exceeds the 64 KiB input limit")
+    return parse_contract(read_limited(path, MAX_CONTRACT_BYTES, "contract"))
+
+
+def parse_contract(data: bytes) -> Contract:
     spec = tomllib.loads(data.decode("utf-8"))
-    permitted = {"version", "dataset", "primary_key", "columns", "min_rows", "max_row_change_percent"}
+    permitted = {"version", "dataset", "primary_key", "columns", "min_rows", "max_row_change_percent", "reconcile"}
     if spec.keys() - permitted:
         raise ContractError("unknown top-level contract field")
     if type(spec.get("version")) is not int or spec["version"] != 1:
@@ -107,7 +126,23 @@ def read_contract(path: Path) -> Contract:
     if drift is not None and (type(drift) is not int or not 0 <= drift <= 1000):
         raise ContractError("max_row_change_percent must be an integer from 0 to 1000")
 
-    return Contract(dataset, parsed, tuple(primary_key), min_rows, drift, hashlib.sha256(data).hexdigest())
+    reconcile = parse_reconciliation(spec["reconcile"], parsed) if "reconcile" in spec else None
+    return Contract(dataset, parsed, tuple(primary_key), min_rows, drift, hashlib.sha256(data).hexdigest(), reconcile)
+
+
+def parse_reconciliation(spec: dict, columns: tuple[Column, ...]) -> Reconciliation:
+    if not isinstance(spec, dict) or set(spec) != {"group_by", "amount"}:
+        raise ContractError("reconcile must declare group_by and amount")
+    group_by, amount_name = spec["group_by"], spec["amount"]
+    if not isinstance(group_by, str) or not isinstance(amount_name, str):
+        raise ContractError("reconcile column names must be strings")
+    by_name = {column.name: column for column in columns}
+    group, amount = by_name.get(group_by), by_name.get(amount_name)
+    if group is None or group.kind != "text" or not group.required or not group.allowed:
+        raise ContractError("reconcile.group_by must be a required text column with allowed values")
+    if amount is None or amount.kind != "amount" or not amount.required:
+        raise ContractError("reconcile.amount must be a required amount column")
+    return Reconciliation(group_by, amount_name, group.allowed)
 
 
 def parse_column(spec: dict) -> Column:

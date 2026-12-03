@@ -1,8 +1,10 @@
 # SpendGate · 部门预算审批台
 
-SpendGate is a local Java web application for submitting and approving department spending. PostgreSQL enforces the budget under concurrent approvals and records who handled each request.
+SpendGate is a Java and PostgreSQL spending workbench covering submission, approval, withdrawal, month-end reconciliation and CSV review.
 
-用 **Java 21、Spring Boot、Spring Security、PostgreSQL 和原生 JavaScript** 跑通提交、审批和预算扣减。登录后，申请人能够提交和查看自己的申请，审批人能够处理本部门申请，双方都能沿着时间线追踪结果。
+用 **Java 21、Spring Boot、Spring Security、PostgreSQL 和原生 JavaScript** 跑通部门支出的月末流程。申请始终归到提交时的预算期。审批人可按月查账、导出明细并在核对通过后结账。
+
+![研发部 12 月结账后的预算、申请与处理记录](docs/month-end.png)
 
 ## 在本机运行
 
@@ -22,24 +24,48 @@ java -jar target/spendgate-0.1.0.jar
 | 研发部 | `lin` 林宇 | `mei` 梅青 |
 | 运营部 | `rui` 宋睿 | `wen` 方文 |
 
-用 `lin` 提交一笔 ¥1,234.56 的申请，再以 `mei` 登录，填审批意见并批准。研发部的可用额度减少 ¥1,234.56，申请详情新增审批事件。刷新或重启后可继续查看原记录。
+## 复现一次月末核对
+
+从新建的演示数据库开始，研发部的 12 月预算上限为 ¥30,000.00，已有一笔 ¥6,400.00 的批准记录。
+
+1. 以 `lin` 登录，提交一笔 ¥1,234.56 的申请。在既有的「设计工具团队席位」里填说明并撤回。
+2. 以 `mei` 登录，批准新申请，再驳回「接口联调测试设备」。研发部已批准金额应为 ¥7,634.56，可用额度为 ¥22,365.44。
+3. 核对一致且没有待审批申请后，填写说明提交结账。导出的 12 月 CSV 应有五条申请，其中两条已批准、两条已驳回、一条已撤回。
+4. 开启 2027 年 1 月并设置 ¥20,000.00 上限。切回 12 月并重新导出。两份 12 月 CSV 的内容一致。
+
+| 操作 | 可执行账号 | 对预算的影响 |
+| --- | --- | --- |
+| 提交 | 申请人 | 记录待审批申请与事件 |
+| 批准 | 本部门审批人 | 在同一事务内扣减预算、写入审批金额和事件 |
+| 驳回 | 本部门审批人 | 记录驳回意见与事件 |
+| 撤回 | 原申请人 | 结束待审批申请并记录撤回原因 |
+| 结账、开启下月 | 本部门审批人 | 核对当月账面和事件，保存结账时间、人员和说明 |
+
+用 DataGate 可独立核对导出文件里的五条明细与 ¥7,634.56 的已批准总额。[跨项目复现步骤](../datagate/README.md#复核-spendgate-导出)
 
 ## 接口与事务
 
 | 接口 | 行为 |
 | --- | --- |
-| `GET /api/desk` | 当前角色、部门预算、状态计数、最近 100 条可见申请和 CSRF 令牌 |
+| `GET /api/desk` | 当前角色、部门预算、状态计数、分页和 CSRF 令牌。支持 `period=YYYY-MM`、`status`、`page` 和 `size`。 |
 | `GET /api/requests/{id}` | 一条可见申请和按写入顺序排列的事件 |
-| `POST /api/requests` | 接收 `submissionKey`、`title`、`amount` 和 `note`。相同内容重试返回同一申请，用同一个编号改内容返回 409。 |
+| `POST /api/requests` | 接收 `submissionKey`、`title`、`amount`、`note` 和可选的 `period`。相同提交编号和内容重试返回原申请。 |
 | `POST /api/requests/{id}/decision` | 接收 `outcome`（`APPROVED` 或 `REJECTED`）和 `note`。已处理或余额不足返回 409。 |
+| `POST /api/requests/{id}/withdraw` | 申请人通过 `note` 撤回本人的待审批申请。 |
+| `GET /api/periods/{period}/report` | 查看账面扣减、申请已批金额、审批事件金额及逐笔差异数。 |
+| `GET /api/periods/{period}/export.csv` | 下载该部门对应月份的 UTF-8 CSV。金额是两位小数字符串，导出覆盖整月。 |
+| `POST /api/periods/{period}/close` | 接收 `note`，检查待审批数和核对结果后结账。 |
+| `POST /api/periods` | 接收 `period` 和 `limit`，在上一期结账后开启相邻的下一个月。 |
 
-金额用整数分入库。申请行锁保证同一申请只决策一次，预算扣减使用带余额条件的 `UPDATE`，把核对与扣减交给同一条 SQL。预算、状态和事件在同一事务中提交。部门超出额度时，申请仍保留待审批状态。
+金额入库用整数分。预算期的复合键把部门与月份绑定，部分唯一索引约束每个部门最多一个开放月份。审批和撤回先锁预算期，再锁申请。批准时带余额条件的 `UPDATE`、状态变更及带金额的审批事件在同一事务内提交。
 
-登录通过会话 Cookie 保持，写请求提交 `GET /api/desk` 返回的 CSRF 请求头。服务默认绑定本机，账号及单月预算为演示配置。需要使用已有 PostgreSQL 时，可通过 `SPENDGATE_DB_URL`、`SPENDGATE_DB_USER` 和 `SPENDGATE_DB_PASSWORD` 指定连接，Flyway 负责初始化。
+结账持有同一把预算期行锁，直到确认待审批数为零、已批准申请金额等于账面扣减和审批事件金额，且逐笔事件与申请状态一致。报表和导出使用 PostgreSQL 的可重复读事务，在同一个快照内核对并读取明细。Flyway V3 将原有申请归到原预算期，为已有批准记录回填事件金额。
+
+登录通过会话 Cookie 保持，写请求提交 `GET /api/desk` 返回的 CSRF 请求头。服务默认绑定本机，账号和初始预算为演示配置。需要使用已有 PostgreSQL 时，可通过 `SPENDGATE_DB_URL`、`SPENDGATE_DB_USER` 和 `SPENDGATE_DB_PASSWORD` 指定连接，Flyway 负责建表和迁移。
 
 ## 验证
 
-先启动 Compose 数据库，并一次性创建测试数据库。集成测试在独立临时 schema 中验证认证、角色隔离、幂等、整数金额和两类并发审批。
+先启动 Compose 数据库，并一次性创建测试数据库。13 项集成测试在独立临时 schema 中覆盖认证与隔离、重复提交、精确金额、两笔并发审批、同一申请的批准与撤回竞争、分页、月末结账和 V2 数据升级。
 
 ~~~powershell
 docker compose exec -T db psql -U spendgate -d postgres -c "CREATE DATABASE spendgate_test"
@@ -48,4 +74,4 @@ mvn verify
 
 测试连接可用 `SPENDGATE_TEST_DB_URL`、`SPENDGATE_TEST_DB_USER` 和 `SPENDGATE_TEST_DB_PASSWORD` 覆盖。
 
-[审批与预算事务](src/main/java/io/github/devbelly/spendgate/DeskService.java) · [数据库迁移](src/main/resources/db/migration/V1__budget_and_requests.sql) · [集成测试](src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java)
+[审批与预算事务](src/main/java/io/github/devbelly/spendgate/DeskService.java) · [月度结账与导出](src/main/java/io/github/devbelly/spendgate/BudgetPeriods.java) · [数据库迁移](src/main/resources/db/migration/V3__monthly_budget_periods.sql) · [集成测试](src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java)

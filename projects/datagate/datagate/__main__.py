@@ -1,70 +1,77 @@
 import argparse
-import json
 import os
 from pathlib import Path
 import sys
 import tempfile
 
-from .checks import check_csv, row_drift
-from .contract import read_contract
+from .bundle import BundleError, publish, verify
+from .checks import MAX_INPUT_BYTES
+from .contract import MAX_CONTRACT_BYTES, read_limited
+from .reconcile import MAX_CONTROL_BYTES
+from .validation import Inputs, evaluate, json_bytes
 
 
-def write_report(destination: Path, text: str) -> None:
+def write_report(destination: Path, content: bytes) -> None:
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", newline="\n", dir=destination.parent, delete=False,
-        ) as file:
+        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as file:
             temporary = Path(file.name)
-            file.write(text)
+            file.write(content)
         os.replace(temporary, destination)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
 
 
+def verify_command(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="datagate verify", description="Replay a DataGate release from its bundled inputs.")
+    parser.add_argument("release", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        sys.stdout.buffer.write(json_bytes(verify(args.release)))
+        return 0
+    except BundleError as error:
+        print(f"datagate: {error}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as error:
+        print(f"datagate: {error}", file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate a CSV batch against a versioned TOML data contract.")
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "verify":
+        return verify_command(argv[1:])
+    parser = argparse.ArgumentParser(
+        description="Validate a CSV batch against a versioned TOML data contract.",
+        epilog="Run python -m datagate verify RELEASE.zip to replay an accepted release.",
+    )
     parser.add_argument("candidate", type=Path, help="candidate CSV batch")
     parser.add_argument("--contract", type=Path, required=True, help="version 1 TOML contract")
     parser.add_argument("--baseline", type=Path, help="previously accepted CSV for row-count comparison")
+    parser.add_argument("--control", type=Path, help="independent control totals JSON for reconciliation")
     parser.add_argument("--report", type=Path, help="write JSON to this path instead of stdout")
+    parser.add_argument("--release", type=Path, help="publish a replayable ZIP after acceptance")
     args = parser.parse_args(argv)
-    inputs = [path for path in (args.candidate, args.contract, args.baseline) if path is not None]
     try:
-        if args.report and args.report.resolve() in {path.resolve() for path in inputs}:
-            raise ValueError("report path must differ from all input paths")
-        contract = read_contract(args.contract)
-        drift_limit = contract.max_row_change_percent
-        if (args.baseline is None) != (drift_limit is None):
-            raise ValueError("--baseline is required exactly when max_row_change_percent is set")
-
-        baseline = check_csv(contract, args.baseline) if args.baseline is not None else None
-        candidate = check_csv(contract, args.candidate)
-        drift = None
-        if drift_limit is not None and baseline is not None and not baseline.findings and not candidate.findings:
-            drift = row_drift(baseline.rows, candidate.rows, drift_limit)
-        if baseline is not None and baseline.findings:
-            status, outcome = 2, "invalid_baseline"
-        elif candidate.findings or (drift is not None and not drift["passed"]):
-            status, outcome = 1, "rejected"
-        else:
-            status, outcome = 0, "accepted"
-
-        report = {
-            "report_version": 1,
-            "dataset": contract.dataset,
-            "outcome": outcome,
-            "contract_sha256": contract.sha256,
-            "baseline": baseline.report() if baseline is not None else None,
-            "candidate": candidate.report(),
-            "row_drift": drift,
-        }
-        payload = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        inputs = {path.resolve() for path in (args.candidate, args.contract, args.baseline, args.control) if path is not None}
+        outputs = [path.resolve() for path in (args.report, args.release) if path is not None]
+        if inputs.intersection(outputs) or len(outputs) != len(set(outputs)):
+            raise ValueError("each output path must differ from all input paths and other outputs")
+        sources = Inputs(
+            read_limited(args.contract, MAX_CONTRACT_BYTES, "contract"),
+            read_limited(args.candidate, MAX_INPUT_BYTES, "candidate CSV"),
+            read_limited(args.baseline, MAX_INPUT_BYTES, "baseline CSV") if args.baseline is not None else None,
+            read_limited(args.control, MAX_CONTROL_BYTES, "control") if args.control is not None else None,
+        )
+        status, report = evaluate(sources)
+        payload = json_bytes(report)
         if args.report:
             write_report(args.report, payload)
-        else:
-            sys.stdout.write(payload)
+        if args.release and status == 0:
+            publish(args.release, sources, payload)
+        if args.report is None:
+            sys.stdout.buffer.write(payload)
         return status
     except (OSError, ValueError, RuntimeError) as error:
         print(f"datagate: {error}", file=sys.stderr)

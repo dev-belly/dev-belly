@@ -5,7 +5,7 @@ import hashlib
 import io
 from pathlib import Path
 
-from .contract import Contract
+from .contract import Contract, read_limited
 
 
 MAX_INPUT_BYTES = 16 * 1024 * 1024
@@ -25,6 +25,7 @@ class Batch:
     sha256: str
     rows: int = 0
     findings: dict[tuple[str, str | None], Finding] = field(default_factory=dict)
+    totals: dict[str, tuple[int, int]] = field(default_factory=dict)
 
     def flag(self, code: str, line: int | None = None, column: str | None = None) -> None:
         finding = self.findings.setdefault((code, column), Finding(code, column))
@@ -38,10 +39,10 @@ class Batch:
 
 
 def check_csv(contract: Contract, path: Path) -> Batch:
-    with path.open("rb") as source:
-        raw = source.read(MAX_INPUT_BYTES + 1)
-    if len(raw) > MAX_INPUT_BYTES:
-        raise ValueError("CSV exceeds the 16 MiB input limit")
+    return check_csv_bytes(contract, read_limited(path, MAX_INPUT_BYTES, "CSV"))
+
+
+def check_csv_bytes(contract: Contract, raw: bytes) -> Batch:
     batch = Batch(hashlib.sha256(raw).hexdigest())
     try:
         text = raw.decode("utf-8-sig")
@@ -96,6 +97,11 @@ def check_csv(contract: Contract, path: Path) -> Batch:
             if key in seen:
                 batch.flag("duplicate_primary_key", line)
             seen.add(key)
+        if contract.reconcile is not None and len(parsed) == len(contract.columns):
+            group = parsed[contract.reconcile.group]
+            amount = parsed[contract.reconcile.amount]
+            count, total = batch.totals.get(group, (0, 0))
+            batch.totals[group] = count + 1, total + amount
 
     if batch.rows < contract.min_rows:
         batch.flag("too_few_rows")

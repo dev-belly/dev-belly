@@ -7,8 +7,8 @@
 
 | 项目 | 可以复现的行为 | 源码入口 |
 | --- | --- | --- |
-| SpendGate 预算审批台 | 两个部门分别提交和审批支出。两笔申请同时竞争同一部门余额时，只扣减一笔，另一笔保持待审批。 | [本地运行](projects/spendgate/README.md) · [PostgreSQL 集成测试](projects/spendgate/src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java) |
-| DataGate 批次数据契约 | 用 TOML 定义必填列、日期、金额和复合主键。通过、拒绝和基线错误分别返回可用于 CI 的退出码。 | [本地运行](projects/datagate/README.md) · [校验代码](projects/datagate/datagate/checks.py) |
+| SpendGate 预算审批台 | 在 PostgreSQL 中运行申请、撤回、审批和月末结账。结账核对审批、事件与预算三个金额来源，历史明细可导出。 | [演示流程](projects/spendgate/README.md) · [PostgreSQL 集成测试](projects/spendgate/src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java) |
+| DataGate 批次数据契约 | 校验财务 CSV，再按控制文件对账。用同一个候选批次可复现两种结果，港币金额相差 5.00 时整批被拦截。通过批次可打包重跑。 | [对账与复验步骤](projects/datagate/README.md) · [场景测试](projects/datagate/tests/test_release.py) |
 
 ## 先看 Personal AI Chat：多会话与可取消的流式接口
 

@@ -1,0 +1,38 @@
+version = 1
+dataset = "merchant_settlements"
+primary_key = ["provider", "payout_id"]
+min_rows = 1
+max_row_change_percent = 25
+
+[reconcile]
+group_by = "currency"
+amount = "amount"
+
+[[columns]]
+name = "provider"
+type = "text"
+allowed = ["gateway_a", "gateway_b"]
+
+[[columns]]
+name = "payout_id"
+type = "text"
+
+[[columns]]
+name = "book_date"
+type = "date"
+
+[[columns]]
+name = "currency"
+type = "text"
+allowed = ["CNY", "HKD"]
+
+[[columns]]
+name = "amount"
+type = "amount"
+min = "0.01"
+max = "999999.99"
+
+[[columns]]
+name = "status"
+type = "text"
+allowed = ["SETTLED", "REVERSAL"]
