@@ -20,7 +20,7 @@ class ReleaseTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.directory = Path(temp.name)
 
-    def gate(self, target=None, control=None, candidate=None):
+    def gate(self, target=None, control=None, candidate=None, report=None):
         args = [
             "--contract", EXAMPLES / "reconciled-settlements.toml",
             "--baseline", EXAMPLES / "baseline.csv",
@@ -29,6 +29,8 @@ class ReleaseTest(unittest.TestCase):
         ]
         if target:
             args.extend(["--release", target])
+        if report:
+            args.extend(["--report", report])
         return subprocess.run([sys.executable, "-m", "datagate", *args],
                               cwd=ROOT, capture_output=True, check=False)
 
@@ -115,6 +117,32 @@ class ReleaseTest(unittest.TestCase):
         occupied.write_bytes(b"another delivery")
         self.assertEqual(self.gate(occupied).returncode, 2)
         self.assertEqual(occupied.read_bytes(), b"another delivery")
+
+    def test_release_failure_does_not_create_or_replace_an_accepted_report(self):
+        release = self.directory / "occupied.zip"
+        release.write_bytes(b"previous delivery")
+        report = self.directory / "report.json"
+        self.assertEqual(self.gate(release, report=report).returncode, 2)
+        self.assertFalse(report.exists())
+        report.write_bytes(b"previous report")
+        self.assertEqual(self.gate(release, report=report).returncode, 2)
+        self.assertEqual(report.read_bytes(), b"previous report")
+        self.assertEqual(set(self.directory.iterdir()), {release, report})
+
+    def test_both_outputs_are_written_after_success_and_zip_contains_the_same_report(self):
+        release = self.directory / "accepted.zip"
+        report = self.directory / "report.json"
+        self.assertEqual(self.gate(release, report=report).returncode, 0)
+        with zipfile.ZipFile(release) as archive:
+            self.assertEqual(archive.read("report.json"), report.read_bytes())
+        self.assertEqual(self.verify(release).returncode, 0)
+
+    def test_inaccessible_report_location_stops_publication(self):
+        release = self.directory / "accepted.zip"
+        for report in (self.directory, self.directory / "missing" / "report.json"):
+            with self.subTest(report=report):
+                self.assertEqual(self.gate(release, report=report).returncode, 2)
+                self.assertFalse(release.exists())
 
 
 if __name__ == "__main__":

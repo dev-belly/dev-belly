@@ -1,11 +1,19 @@
 version = 1
 dataset = "spendgate_monthly"
 primary_key = ["request_id"]
-min_rows = 1
+min_rows = 0
 
 [reconcile]
 group_by = "department"
 amount = "approved_amount"
+
+[[row_checks]]
+name = "approved_amount_by_status"
+column = "approved_amount"
+when_column = "status"
+when_equals = "APPROVED"
+equals_column = "requested_amount"
+otherwise_equals = "0.00"
 
 [[columns]]
 name = "period"
@@ -27,6 +35,7 @@ type = "text"
 [[columns]]
 name = "title"
 type = "text"
+preserve_whitespace = true
 
 [[columns]]
 name = "status"

@@ -33,13 +33,14 @@ class Column:
     allowed: frozenset[str]
     minimum: int | None
     maximum: int | None
+    preserve_whitespace: bool = False
 
     def parse(self, value: str) -> str | int | None:
         if value == "":
             if self.required:
                 raise ValueError("missing_value")
             return None
-        if value != value.strip() or "\x00" in value:
+        if "\x00" in value or (not self.preserve_whitespace and value != value.strip()):
             raise ValueError("invalid_text")
         if self.kind == "date":
             try:
@@ -69,6 +70,7 @@ class Contract:
     max_row_change_percent: int | None
     sha256: str
     reconcile: Reconciliation | None = None
+    row_checks: tuple[RowCheck, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,20 @@ class Reconciliation:
     group: str
     amount: str
     allowed_groups: frozenset[str]
+
+
+@dataclass(frozen=True)
+class RowCheck:
+    name: str
+    column: str
+    when_column: str
+    when_equals: str | int
+    equals_column: str
+    otherwise_equals: str | int
+
+    def passes(self, row: dict) -> bool:
+        expected = row[self.equals_column] if row[self.when_column] == self.when_equals else self.otherwise_equals
+        return row[self.column] == expected
 
 
 def read_limited(path: Path, limit: int, label: str) -> bytes:
@@ -92,7 +108,10 @@ def read_contract(path: Path) -> Contract:
 
 def parse_contract(data: bytes) -> Contract:
     spec = tomllib.loads(data.decode("utf-8"))
-    permitted = {"version", "dataset", "primary_key", "columns", "min_rows", "max_row_change_percent", "reconcile"}
+    permitted = {
+        "version", "dataset", "primary_key", "columns", "min_rows", "max_row_change_percent",
+        "reconcile", "row_checks",
+    }
     if spec.keys() - permitted:
         raise ContractError("unknown top-level contract field")
     if type(spec.get("version")) is not int or spec["version"] != 1:
@@ -120,14 +139,42 @@ def parse_contract(data: bytes) -> Contract:
         raise ContractError("primary_key must list distinct required column names")
 
     min_rows = spec.get("min_rows", 1)
-    if type(min_rows) is not int or min_rows < 1:
-        raise ContractError("min_rows must be a positive integer")
+    if type(min_rows) is not int or min_rows < 0:
+        raise ContractError("min_rows must be a non-negative integer")
     drift = spec.get("max_row_change_percent")
     if drift is not None and (type(drift) is not int or not 0 <= drift <= 1000):
         raise ContractError("max_row_change_percent must be an integer from 0 to 1000")
 
     reconcile = parse_reconciliation(spec["reconcile"], parsed) if "reconcile" in spec else None
-    return Contract(dataset, parsed, tuple(primary_key), min_rows, drift, hashlib.sha256(data).hexdigest(), reconcile)
+    checks = parse_row_checks(spec.get("row_checks", []), parsed)
+    return Contract(dataset, parsed, tuple(primary_key), min_rows, drift, hashlib.sha256(data).hexdigest(),
+                    reconcile, checks)
+
+
+def parse_row_checks(spec: list, columns: tuple[Column, ...]) -> tuple[RowCheck, ...]:
+    if not isinstance(spec, list):
+        raise ContractError("row_checks must be an array of tables")
+    fields = {"name", "column", "when_column", "when_equals", "equals_column", "otherwise_equals"}
+    required = {column.name: column for column in columns if column.required}
+    checks = {}
+    for item in spec:
+        if not isinstance(item, dict) or set(item) != fields or not all(isinstance(v, str) for v in item.values()):
+            raise ContractError("each row check must declare six string fields")
+        name = item["name"]
+        if not NAME.fullmatch(name) or name in checks:
+            raise ContractError("row check names must be distinct lowercase ASCII identifiers")
+        column = required.get(item["column"])
+        when = required.get(item["when_column"])
+        equals = required.get(item["equals_column"])
+        if column is None or when is None or equals is None or column.kind != equals.kind:
+            raise ContractError(f"{name}: references must name required columns and compared columns must share a type")
+        try:
+            condition = when.parse(item["when_equals"])
+            otherwise = column.parse(item["otherwise_equals"])
+        except ValueError:
+            raise ContractError(f"{name}: row check literals must satisfy their column types") from None
+        checks[name] = RowCheck(name, column.name, when.name, condition, equals.name, otherwise)
+    return tuple(checks.values())
 
 
 def parse_reconciliation(spec: dict, columns: tuple[Column, ...]) -> Reconciliation:
@@ -146,7 +193,7 @@ def parse_reconciliation(spec: dict, columns: tuple[Column, ...]) -> Reconciliat
 
 
 def parse_column(spec: dict) -> Column:
-    permitted = {"name", "type", "required", "allowed", "min", "max"}
+    permitted = {"name", "type", "required", "allowed", "min", "max", "preserve_whitespace"}
     if not isinstance(spec, dict) or spec.keys() - permitted:
         raise ContractError("unknown column field")
     name = spec.get("name")
@@ -158,6 +205,9 @@ def parse_column(spec: dict) -> Column:
     required = spec.get("required", True)
     if type(required) is not bool:
         raise ContractError(f"{name}: required must be a boolean")
+    preserve_whitespace = spec.get("preserve_whitespace", False)
+    if type(preserve_whitespace) is not bool or (preserve_whitespace and kind != "text"):
+        raise ContractError(f"{name}: preserve_whitespace is a text-column boolean")
     allowed = spec.get("allowed", [])
     if (
         not isinstance(allowed, list)
@@ -179,4 +229,4 @@ def parse_column(spec: dict) -> Column:
             raise ContractError(f"{name}: min and max must be strings with two decimal places") from None
         if minimum is not None and maximum is not None and minimum > maximum:
             raise ContractError(f"{name}: min must be less than or equal to max")
-    return Column(name, kind, required, frozenset(allowed), minimum, maximum)
+    return Column(name, kind, required, frozenset(allowed), minimum, maximum, preserve_whitespace)

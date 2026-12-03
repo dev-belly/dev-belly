@@ -31,8 +31,8 @@ def read_controls(raw: bytes, contract: Contract) -> tuple[str, dict[str, tuple[
         raise ValueError("control file candidate_sha256 must be a lowercase SHA-256")
 
     rows = spec["totals"]
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("control file must include at least one group total")
+    if not isinstance(rows, list) or (not rows and contract.min_rows > 0):
+        raise ValueError("empty control totals require a contract that permits empty batches")
     totals = {}
     allowed = contract.reconcile.allowed_groups
     for row in rows:

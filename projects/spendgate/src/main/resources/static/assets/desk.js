@@ -5,13 +5,21 @@ const dateTime = new Intl.DateTimeFormat("zh-CN", {
 });
 const labels = { PENDING: "待审批", APPROVED: "已批准", REJECTED: "已驳回", WITHDRAWN: "已撤回", SUBMITTED: "提交申请" };
 
-const state = { desk: null, selected: null, period: null, page: 1, draftKey: null, overviewLoad: 0, detailLoad: 0 };
+const state = {
+  desk: null, selected: null, period: null, page: 1, status: "ALL",
+  requestDraft: null, viewReady: false, overviewLoad: 0, detailLoad: 0,
+};
+const decisionDrafts = new Map();
 const requestForm = $("new-form");
 const decisionForm = $("decision-form");
 const dialog = $("new-dialog");
 const periodDialog = $("period-dialog");
 const periodForm = $("period-form");
 const statusFilter = $("status-filter");
+
+function isBusy(form) {
+  return form.getAttribute("aria-busy") === "true";
+}
 
 function element(tag, content, className) {
   const node = document.createElement(tag);
@@ -109,9 +117,7 @@ function renderPeriod() {
       "，预算账面 " + money.format(reconciliation.recordedCents / 100) +
       "，事件差异 " + reconciliation.eventMismatches + " 条";
   $("export-csv").hidden = !reconciliation.balanced;
-  $("export-csv").href = "/api/periods/" + period + "/export.csv";
   $("close-period").hidden = Boolean(budget.closedAt);
-  $("close-period").disabled = !reconciliation.balanced || reconciliation.pending > 0;
   $("close-period").textContent = reconciliation.pending
     ? "待处理 " + reconciliation.pending + " 条后可结账" : "结账";
   $("open-period").hidden = !budget.closedAt || periods[0].periodStart !== budget.periodStart;
@@ -152,7 +158,11 @@ function renderDetail({ request, events }) {
     element("h3", "处理记录"), timeline,
   );
   const reviewer = state.desk.employee.reviewer;
-  decisionForm.hidden = request.status !== "PENDING" || Boolean(state.desk.overview.budget.closedAt);
+  const budget = state.desk.overview.budget;
+  if (request.status !== "PENDING") decisionDrafts.delete(request.id);
+  decisionForm.hidden = request.status !== "PENDING" || Boolean(budget.closedAt) ||
+    request.periodStart !== budget.periodStart;
+  decisionForm.elements.note.value = decisionDrafts.get(request.id) ?? "";
   $("note-label").textContent = reviewer ? "审批意见" : "撤回说明";
   $("approve").hidden = !reviewer;
   $("reject").hidden = !reviewer;
@@ -164,7 +174,6 @@ async function select(id, scroll = false) {
   const ticket = ++state.detailLoad;
   renderQueue();
   decisionForm.hidden = true;
-  decisionForm.reset();
   message("decision-error");
   const panel = $("request-detail");
   if (!id) {
@@ -182,8 +191,28 @@ async function select(id, scroll = false) {
   }
 }
 
-async function refresh(preferredId) {
+function syncActions() {
+  const blocked = !state.viewReady;
+  const reconciliation = state.desk?.overview.reconciliation;
+  $("new-request").disabled = blocked;
+  $("open-period").disabled = blocked;
+  $("close-period").disabled = blocked || !reconciliation?.balanced || reconciliation.pending > 0;
+  const download = $("export-csv");
+  if (!blocked && reconciliation?.balanced) {
+    download.href = "/api/periods/" + monthKey(state.desk.overview.budget) + "/export.csv";
+  } else {
+    download.removeAttribute("href");
+  }
+  for (const button of decisionForm.querySelectorAll("button")) {
+    button.disabled = blocked || isBusy(decisionForm);
+  }
+}
+
+async function refresh(preferredId, feedback = "", feedbackIsError = false) {
   const ticket = ++state.overviewLoad;
+  state.detailLoad += 1;
+  state.viewReady = false;
+  syncActions();
   const params = new URLSearchParams({ page: state.page, size: 8 });
   if (state.period) params.set("period", state.period);
   if (statusFilter.value !== "ALL") params.set("status", statusFilter.value);
@@ -193,22 +222,40 @@ async function refresh(preferredId) {
     state.desk = desk;
     state.period = monthKey(desk.overview.budget);
     state.page = desk.overview.page.number;
+    state.status = params.get("status") ?? "ALL";
     const requests = desk.overview.requests;
     const previous = preferredId ?? state.selected;
     const selected = requests.find((request) => request.id === previous) ??
       requests.find((request) => request.status === "PENDING") ?? requests[0];
     renderDesk();
     await select(selected?.id);
-    if (ticket === state.overviewLoad) message("notice");
+    if (ticket !== state.overviewLoad) return;
+    state.viewReady = true;
+    syncActions();
+    message("notice", feedback, feedbackIsError);
   } catch (error) {
-    if (ticket === state.overviewLoad) message("notice", error.message, true);
+    if (ticket !== state.overviewLoad) return;
+    if (state.desk) {
+      state.period = monthKey(state.desk.overview.budget);
+      state.page = state.desk.overview.page.number;
+      $("period-select").value = state.period;
+      statusFilter.value = state.status;
+    }
+    message("notice", [feedback, "刷新工作台失败。", error.message].filter(Boolean).join(" "), true);
   }
 }
 
 function setBusy(form, busy) {
   for (const button of form.querySelectorAll("button")) button.disabled = busy;
+  for (const field of form.querySelectorAll("input, textarea")) field.readOnly = busy;
   form.setAttribute("aria-busy", String(busy));
+  syncActions();
 }
+
+decisionForm.elements.note.addEventListener("input", (event) => {
+  if (state.selected && event.target.value) decisionDrafts.set(state.selected, event.target.value);
+  else decisionDrafts.delete(state.selected);
+});
 
 statusFilter.addEventListener("change", () => {
   state.page = 1;
@@ -231,27 +278,29 @@ $("next-page").addEventListener("click", () => {
 });
 $("refresh").addEventListener("click", () => refresh());
 $("new-request").addEventListener("click", () => {
+  if (!state.viewReady) return;
   requestForm.reset();
-  state.draftKey = crypto.randomUUID();
+  state.requestDraft = { submissionKey: crypto.randomUUID(), period: monthKey(state.desk.overview.budget) };
   message("submission-error");
   dialog.showModal();
 });
 $("close-dialog").addEventListener("click", () => dialog.close());
 dialog.addEventListener("cancel", (event) => {
-  if (requestForm.getAttribute("aria-busy") === "true") event.preventDefault();
+  if (isBusy(requestForm)) event.preventDefault();
 });
 
 requestForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (isBusy(requestForm) || !state.viewReady) return;
   const fields = Object.fromEntries(new FormData(requestForm));
   setBusy(requestForm, true);
   message("submission-error");
   try {
-    const request = await api("/api/requests", { submissionKey: state.draftKey, period: state.period, ...fields });
+    const request = await api("/api/requests", { ...state.requestDraft, ...fields });
     dialog.close();
     statusFilter.value = "ALL";
     state.page = 1;
-    await refresh(request.id);
+    await refresh(request.id, "申请已提交。");
   } catch (error) {
     message("submission-error", error.message, true);
   } finally {
@@ -261,9 +310,10 @@ requestForm.addEventListener("submit", async (event) => {
 
 decisionForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (isBusy(decisionForm) || !state.viewReady) return;
   const id = state.selected;
   const outcome = event.submitter?.value;
-  if (!outcome) return;
+  if (!id || !outcome) return;
   const note = new FormData(decisionForm).get("note");
   setBusy(decisionForm, true);
   message("decision-error");
@@ -273,12 +323,11 @@ decisionForm.addEventListener("submit", async (event) => {
     } else {
       await api("/api/requests/" + id + "/decision", { outcome, note });
     }
-    await refresh(state.selected);
-    message("notice", "申请" + labels[outcome] + "。");
+    decisionDrafts.delete(id);
+    await refresh(state.selected, "申请" + labels[outcome] + "。");
   } catch (error) {
     if (error.cause === 409) {
-      await refresh(state.selected);
-      message("notice", error.message, true);
+      await refresh(state.selected, error.message, true);
     } else {
       message("decision-error", error.message, true);
     }
@@ -288,11 +337,13 @@ decisionForm.addEventListener("submit", async (event) => {
 });
 
 function showPeriodDialog(mode) {
+  if (!state.viewReady) return;
   const closing = mode === "close";
   const title = closing ? "确认本月结账" : "开启下一预算期";
   periodForm.reset();
   periodDialog.dataset.mode = mode;
-  periodDialog.dataset.period = closing ? state.period : nextMonth(state.period);
+  const currentPeriod = monthKey(state.desk.overview.budget);
+  periodDialog.dataset.period = closing ? currentPeriod : nextMonth(currentPeriod);
   $("period-dialog-title").textContent = title;
   $("period-dialog-context").textContent = state.desk.employee.departmentName + " · " + periodDialog.dataset.period;
   $("period-submit").textContent = closing ? "确认结账" : "开启预算期";
@@ -308,10 +359,11 @@ $("close-period").addEventListener("click", () => showPeriodDialog("close"));
 $("open-period").addEventListener("click", () => showPeriodDialog("open"));
 $("period-cancel").addEventListener("click", () => periodDialog.close());
 periodDialog.addEventListener("cancel", (event) => {
-  if (periodForm.getAttribute("aria-busy") === "true") event.preventDefault();
+  if (isBusy(periodForm)) event.preventDefault();
 });
 periodForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (isBusy(periodForm) || !state.viewReady) return;
   const { mode, period } = periodDialog.dataset;
   const payload = Object.fromEntries(new FormData(periodForm));
   setBusy(periodForm, true);
@@ -325,8 +377,7 @@ periodForm.addEventListener("submit", async (event) => {
     state.page = 1;
     statusFilter.value = "ALL";
     periodDialog.close();
-    await refresh();
-    message("notice", mode === "close" ? "该预算期已结账。" : "下一预算期已开启。");
+    await refresh(undefined, mode === "close" ? "该预算期已结账。" : "下一预算期已开启。");
   } catch (error) {
     message("period-error", error.message, true);
   } finally {

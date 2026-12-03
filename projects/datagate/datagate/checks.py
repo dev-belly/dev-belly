@@ -97,7 +97,12 @@ def check_csv_bytes(contract: Contract, raw: bytes) -> Batch:
             if key in seen:
                 batch.flag("duplicate_primary_key", line)
             seen.add(key)
-        if contract.reconcile is not None and len(parsed) == len(contract.columns):
+        if len(parsed) != len(contract.columns):
+            continue
+        for rule in contract.row_checks:
+            if not rule.passes(parsed):
+                batch.flag("row_check." + rule.name, line, rule.column)
+        if contract.reconcile is not None:
             group = parsed[contract.reconcile.group]
             amount = parsed[contract.reconcile.amount]
             count, total = batch.totals.get(group, (0, 0))
@@ -110,11 +115,14 @@ def check_csv_bytes(contract: Contract, raw: bytes) -> Batch:
 
 def row_drift(previous: int, current: int, max_percent: int) -> dict:
     difference = abs(current - previous) * 100
-    percentage = (Decimal(difference) / previous).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if previous:
+        percentage = str((Decimal(difference) / previous).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    else:
+        percentage = "0.00" if current == 0 else None
     return {
         "baseline_rows": previous,
         "candidate_rows": current,
-        "change_percent": str(percentage),
+        "change_percent": percentage,
         "max_change_percent": max_percent,
         "passed": difference <= previous * max_percent,
     }

@@ -84,9 +84,9 @@ class DeskController {
 
     @PostMapping("/periods")
     ResponseEntity<BudgetPeriods.Budget> open(Principal principal, @Valid @RequestBody NewPeriod body) {
-        var budget = periods.open(Accounts.byUsername(principal.getName()),
+        var result = periods.open(Accounts.byUsername(principal.getName()),
                 month(body.period()), DeskService.positiveCents(body.limit()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(budget);
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.budget());
     }
 
     @PostMapping("/periods/{period}/close")

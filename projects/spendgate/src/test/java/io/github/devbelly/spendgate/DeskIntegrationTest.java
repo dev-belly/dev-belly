@@ -168,7 +168,7 @@ class DeskIntegrationTest {
 
         open("mei", "2027-02").andExpect(status().isConflict());
         open("mei", "2027-01").andExpect(status().isCreated());
-        open("mei", "2027-01").andExpect(status().isConflict());
+        open("mei", "2027-01").andExpect(status().isOk());
         mvc.perform(get("/api/desk").with(user("mei")))
                 .andExpect(jsonPath("$.overview.budget.periodStart").value("2027-01-01"))
                 .andExpect(jsonPath("$.overview.requests").isEmpty());
@@ -201,6 +201,94 @@ class DeskIntegrationTest {
                 .andExpect(jsonPath("$.totals.balanced").value(false));
         close("mei", "2026-12").andExpect(status().isConflict());
         mvc.perform(get("/api/periods/2026-12/export.csv").with(user("mei"))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void sameMonthOperationCanBeRetriedAfterItsResponseIsLost() throws Exception {
+        var closed = mapper.readTree(close("mei", "2026-12").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
+        close("mei", "2026-12").andExpect(status().isOk())
+                .andExpect(jsonPath("$.closedAt").value(closed.get("closedAt").asText()));
+        mvc.perform(asJson(post("/api/periods/2026-12/close").with(user("mei")).with(csrf()),
+                        Map.of("note", "修改结账说明")))
+                .andExpect(status().isConflict());
+
+        var opened = mapper.readTree(open("mei", "2027-01").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsByteArray());
+        open("mei", "2027-01").andExpect(status().isOk())
+                .andExpect(jsonPath("$.openedAt").value(opened.get("openedAt").asText()));
+        mvc.perform(asJson(post("/api/periods").with(user("mei")).with(csrf()),
+                        Map.of("period", "2027-01", "limit", "3000.01")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void concurrentIdenticalOpenOperationsCreateOnlyOnePeriod() throws Exception {
+        close("mei", "2026-12").andExpect(status().isOk());
+        var start = new CyclicBarrier(2);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                return open("mei", "2027-01").andReturn().getResponse().getStatus();
+            });
+            var second = workers.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                return open("mei", "2027-01").andReturn().getResponse().getStatus();
+            });
+            assertThat(new int[]{first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)})
+                    .containsExactlyInAnyOrder(201, 200);
+            assertThat(db.queryForObject("""
+                    SELECT count(*) FROM department_budget
+                    WHERE department = 'Engineering' AND period_start = DATE '2027-01-01'
+                    """, Long.class)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void retryChecksForItsExistingSubmissionEvenWhileTheBudgetCloses() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID retryKey = UUID.randomUUID();
+        try (var worker = Executors.newSingleThreadExecutor(); var writer = db.getDataSource().getConnection()) {
+            writer.setAutoCommit(false);
+            try (var update = writer.createStatement()) {
+                update.executeUpdate("""
+                        UPDATE department_budget SET closed_at = clock_timestamp(), closed_by = 'mei', close_note = '已核对'
+                        WHERE department = 'Engineering' AND period_start = DATE '2026-12-01'
+                        """);
+            }
+            try (var entry = writer.prepareStatement("""
+                    INSERT INTO spend_request (id, submission_key, requester, department, period_start, title, note, cents, status)
+                    VALUES (?, ?, 'lin', 'Engineering', DATE '2026-12-01', '测试申请', '核对经费', 1230, 'REJECTED')
+                    """);
+                 var event = writer.prepareStatement("""
+                    INSERT INTO request_event (request_id, actor, kind, note)
+                    VALUES (?, 'lin', 'SUBMITTED', ''), (?, 'mei', 'REJECTED', '已处理')
+                    """)) {
+                entry.setObject(1, id);
+                entry.setObject(2, retryKey);
+                entry.executeUpdate();
+                event.setObject(1, id);
+                event.setObject(2, id);
+                event.executeUpdate();
+            }
+            var retry = worker.submit(() -> submit("lin", retryKey, "12.30"));
+            try {
+                boolean busy = false;
+                for (int elapsed = 0; elapsed < 100 && !busy; elapsed++) {
+                    busy = Boolean.TRUE.equals(db.queryForObject("""
+                            SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                                AND query LIKE '%closed_at IS NULL FOR UPDATE%')
+                            """, Boolean.class));
+                    if (!busy) TimeUnit.MILLISECONDS.sleep(30);
+                }
+                assertThat(busy).as("legacy retry is waiting for the budget row").isTrue();
+            } finally {
+                writer.commit();
+            }
+            assertThat(responseId(retry.get(10, TimeUnit.SECONDS).andExpect(status().isOk()))).isEqualTo(id.toString());
+            assertThat(events(id.toString())).isEqualTo(2);
+        }
     }
 
     @Test
