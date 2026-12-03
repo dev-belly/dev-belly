@@ -23,6 +23,8 @@ Explore the existing implementations, setup instructions and verification paths 
 
 Personal AI Chat starts with fixed local replies.
 
+Run [SpendGate](projects/spendgate/README.md) for concurrent approvals, month-end reconciliation and CSV export in Java and PostgreSQL. Use [DataGate](projects/datagate/README.md) to check the export against control totals and replay the accepted release.
+
 ## Data workbenches
 
 Open `index.html` in each linked workbench folder to filter the saved evidence, inspect a record, or export results offline.

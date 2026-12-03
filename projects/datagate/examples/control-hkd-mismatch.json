@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "dataset": "merchant_settlements",
+  "candidate_sha256": "5acd8c86bfbde3d110aa18259aaeda47d871ca48d8025543194cd14d4e86699f",
+  "totals": [
+    {"group": "CNY", "rows": 5, "amount": "474.19"},
+    {"group": "HKD", "rows": 4, "amount": "822.40"}
+  ]
+}

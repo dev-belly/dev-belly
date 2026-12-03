@@ -1,0 +1,58 @@
+version = 1
+dataset = "spendgate_monthly"
+primary_key = ["request_id"]
+min_rows = 1
+
+[reconcile]
+group_by = "department"
+amount = "approved_amount"
+
+[[columns]]
+name = "period"
+type = "date"
+
+[[columns]]
+name = "department"
+type = "text"
+allowed = ["Engineering", "Operations"]
+
+[[columns]]
+name = "request_id"
+type = "text"
+
+[[columns]]
+name = "requester"
+type = "text"
+
+[[columns]]
+name = "title"
+type = "text"
+
+[[columns]]
+name = "status"
+type = "text"
+allowed = ["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"]
+
+[[columns]]
+name = "requested_amount"
+type = "amount"
+min = "0.01"
+
+[[columns]]
+name = "approved_amount"
+type = "amount"
+min = "0.00"
+
+[[columns]]
+name = "submitted_at"
+type = "text"
+
+[[columns]]
+name = "final_at"
+type = "text"
+required = false
+
+[[columns]]
+name = "final_by"
+type = "text"
+required = false
