@@ -3,6 +3,13 @@
 中央财经大学数据科学与大数据技术本科在读，当前方向为**全栈开发**，目标是 2027 年暑期开发实习。
 目前系统学习 HTML、CSS 与 JavaScript；作品集按可运行的页面、接口、数据和验证组织。
 
+## 事务与数据接入
+
+| 项目 | 可以复现的行为 | 源码入口 |
+| --- | --- | --- |
+| SpendGate 预算审批台 | 两个部门分别提交和审批支出。两笔申请同时竞争同一部门余额时，只扣减一笔，另一笔保持待审批。 | [本地运行](projects/spendgate/README.md) · [PostgreSQL 集成测试](projects/spendgate/src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java) |
+| DataGate 批次数据契约 | 用 TOML 定义必填列、日期、金额和复合主键。通过、拒绝和基线错误分别返回可用于 CI 的退出码。 | [本地运行](projects/datagate/README.md) · [校验代码](projects/datagate/datagate/checks.py) |
+
 ## 先看 Personal AI Chat：多会话与可取消的流式接口
 
 [仓库与运行说明](https://github.com/dev-belly/personal-ai-chat) ·

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>预算审批台 · SpendGate</title>
+  <link rel="stylesheet" href="/assets/desk.css">
+  <script type="module" src="/assets/desk.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span> SpendGate</a>
+      <div class="account" id="account" hidden>
+        <span id="identity"></span>
+        <form action="/logout" method="post">
+          <input id="logout-token" type="hidden">
+          <button class="quiet" type="submit">退出</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <main class="shell workspace">
+    <div class="page-heading">
+      <div>
+        <p class="context" id="period">支出管理</p>
+        <h1>预算审批台</h1>
+      </div>
+      <div class="actions">
+        <button class="secondary" id="refresh" type="button">刷新</button>
+        <button class="primary" id="new-request" type="button" hidden>新建申请</button>
+      </div>
+    </div>
+    <p class="notice" id="notice" role="status">正在加载工作台…</p>
+    <section class="card budget" aria-labelledby="budget-title" id="budget" hidden>
+      <div class="budget-main">
+        <h2 id="budget-title">部门可用额度</h2>
+        <p class="budget-amount" id="available"></p>
+      </div>
+      <div class="budget-breakdown">
+        <div class="budget-values">
+          <div><span>已批准支出</span><strong id="spent"></strong></div>
+          <div><span>预算上限</span><strong id="limit"></strong></div>
+        </div>
+        <progress id="budget-progress" aria-label="预算使用进度"></progress>
+      </div>
+    </section>
+    <div class="desk-grid" id="desk-grid" hidden>
+      <section class="card queue" aria-labelledby="queue-title">
+        <div class="queue-header">
+          <h2 id="queue-title">支出申请</h2>
+          <label class="filter">状态 <select aria-label="筛选申请状态" id="status-filter">
+            <option value="ALL">全部</option>
+            <option value="PENDING">待审批</option>
+            <option value="APPROVED">已批准</option>
+            <option value="REJECTED">已驳回</option>
+          </select></label>
+        </div>
+        <p id="queue-count" class="queue-count"></p>
+        <div id="request-list" class="request-list"></div>
+      </section>
+      <section class="card detail" id="detail" aria-labelledby="detail-title" aria-live="polite">
+        <h2 id="detail-title">申请详情</h2>
+        <div id="request-detail"><p class="muted">选择一条申请查看用途和处理记录。</p></div>
+        <form id="decision-form" class="fields" hidden>
+          <label>审批意见 <textarea name="note" maxlength="280" rows="2" required></textarea></label>
+          <div class="actions">
+            <button class="primary" type="submit" value="APPROVED">批准</button>
+            <button class="secondary" type="submit" value="REJECTED">驳回</button>
+          </div>
+          <p class="notice error" id="decision-error" role="alert" hidden></p>
+        </form>
+      </section>
+    </div>
+  </main>
+  <dialog class="card" id="new-dialog" aria-labelledby="new-title">
+    <h2 id="new-title">新建支出申请</h2>
+    <form id="new-form" class="fields">
+      <label>申请标题 <input name="title" maxlength="80" required></label>
+      <label>申请金额（人民币） <input name="amount" inputmode="decimal" placeholder="0.00" pattern="[0-9]{1,6}(\.[0-9]{1,2})?" maxlength="9" required></label>
+      <label>用途说明 <textarea name="note" maxlength="280" rows="3" required></textarea></label>
+      <div class="actions">
+        <button type="submit" class="primary">提交申请</button>
+        <button type="button" class="secondary" id="close-dialog">取消</button>
+      </div>
+      <p class="notice error" id="submission-error" role="alert" hidden></p>
+    </form>
+  </dialog>
+</body>
+</html>

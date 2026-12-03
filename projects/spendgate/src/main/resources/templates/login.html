@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · SpendGate</title>
+  <link rel="stylesheet" href="/assets/desk.css">
+</head>
+<body class="login-body">
+  <main class="login-layout">
+    <section class="login-intro" aria-labelledby="login-title">
+      <div class="wordmark"><span class="mark" aria-hidden="true"></span> SpendGate</div>
+      <h1 id="login-title">预算审批台</h1>
+      <p>提交部门支出、审批申请，并在同一处查看月度额度和处理记录。</p>
+    </section>
+    <section class="card login-card" aria-labelledby="login-form-title">
+      <h2 id="login-form-title">登录工作台</h2>
+      <form th:action="@{/login}" method="post" class="fields">
+        <p th:if="${param.error}" class="notice error" role="alert">账号或密码不正确。</p>
+        <p th:if="${param.logout}" class="notice" role="status">你已退出。</p>
+        <label>账号 <input name="username" autocomplete="username" required></label>
+        <label>密码 <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">登录</button>
+      </form>
+      <details>
+        <summary>演示账号</summary>
+        <ul>
+          <li>研发部申请人 <code>lin</code>，审批人 <code>mei</code></li>
+          <li>运营部申请人 <code>rui</code>，审批人 <code>wen</code></li>
+        </ul>
+        <p>密码是启动应用时设置的值。</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

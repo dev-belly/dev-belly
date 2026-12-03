@@ -23,6 +23,8 @@ Explore the existing implementations, setup instructions and verification paths 
 
 Personal AI Chat starts with fixed local replies.
 
+Run [SpendGate](projects/spendgate/README.md) to test concurrent spending approvals with Java and PostgreSQL, or [DataGate](projects/datagate/README.md) to validate an incoming financial CSV batch.
+
 ## Data workbenches
 
 Open `index.html` in each linked workbench folder to filter the saved evidence, inspect a record, or export results offline.
