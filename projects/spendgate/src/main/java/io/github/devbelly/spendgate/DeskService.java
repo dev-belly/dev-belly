@@ -81,11 +81,14 @@ class DeskService {
         if (prior.isPresent()) {
             return replay(prior.get(), period, title, note, cents);
         }
-        var budget = period == null ? periods.current(employee.department()) : periods.find(employee.department(), period, true);
+        var available = period == null ? periods.currentForUpdate(employee.department())
+                : Optional.of(periods.find(employee.department(), period, true));
         prior = findSubmission(employee, submission.submissionKey());
         if (prior.isPresent()) {
             return replay(prior.get(), period, title, note, cents);
         }
+        var budget = available.orElseThrow(
+                () -> new ResponseStatusException(CONFLICT, "部门当前没有开放的预算期。"));
         periods.requireOpen(budget);
         UUID id = UUID.randomUUID();
         boolean created = db.sql("""

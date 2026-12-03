@@ -32,9 +32,15 @@ python -m datagate --contract examples/reconciled-settlements.toml --baseline ex
 
 发布的 ZIP 包含候选 CSV、契约、报告和该次使用的基线与控制文件。`verify` 读取包内原始输入、重算验收报告，再逐字节比对报告。对同一份输入重复发布会得到相同的 ZIP，同名不同内容的交付包会触发路径冲突。
 
+同时指定 `--release` 和 `--report` 时，合格批次在 ZIP 成功发布后才提交 JSON 报告。两份产物里的报告内容一致。交付路径冲突时保留原有报告与 ZIP。
+
 ## 复核 SpendGate 导出
 
 执行 SpendGate 的月末演示，下载研发部 12 月 CSV。在控制文件中填写 `dataset` 为 `spendgate_monthly`，`candidate_sha256` 为下载文件的 SHA-256，以及 `totals` 中唯一的分组 `Engineering`。该演示独立核对的预期值为 5 条申请、已批金额 `7634.56`。控制文件结构与商户结算样例一致。[SpendGate 演示步骤](../spendgate/README.md#复现一次月末核对) · [控制文件样例](examples/control.json)
+
+该契约逐条核对申请状态和金额。批准记录的已批金额必须等于申请金额，其余状态的已批金额必须为零。分组总额一致时，单笔金额差异也会报告到对应 CSV 行。标题作为自由文本保留原始空格，流水编号和状态仍使用严格的文本规则。
+
+零申请的月份会导出只有表头的 CSV。这时控制文件使用该 CSV 的哈希和空数组 `"totals": []`。如果实际文件出现记录，空控制总表会触发对账失败。
 
 ~~~shell
 python -m datagate --contract examples/spendgate-export.toml --control control-spendgate.json --release spendgate-december.zip spendgate-engineering-2026-12.csv
@@ -54,6 +60,7 @@ python -m datagate verify spendgate-december.zip
 - 支持 `text`、`date` 和 `amount`。日期为有效的 `YYYY-MM-DD`，金额使用两位小数并按整数分比较上下限。
 - 表头按名称匹配，列顺序可变。主键可由多个必填列组成。`required = false` 允许对应单元格为空。
 - 配置 `max_row_change_percent` 时需提供合格的基线 CSV。候选与基线通过行检查后，按 `|候选行数 − 基线行数| / 基线行数` 核对阈值，等于阈值时放行。
+- `min_rows` 默认为 1。显式设为 0 时允许只有表头的批次。空基线和空候选的变化率为 `0.00`。从空基线变成非空批次时，变化率无法定义，报告记为 `null` 并拒绝该批次。
 - 配置 `reconcile` 时需要控制文件。分组列使用带允许值的必填文本字段，汇总列使用必填金额字段。
 - 支持 UTF-8 和 UTF-8 BOM。CSV 上限 16 MiB，主键保存在内存中。报告每条规则最多列出五个样例行号，内容保留原始输入的 SHA-256。
 

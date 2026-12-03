@@ -1,4 +1,5 @@
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import sys
@@ -11,12 +12,19 @@ from .reconcile import MAX_CONTROL_BYTES
 from .validation import Inputs, evaluate, json_bytes
 
 
-def write_report(destination: Path, content: bytes) -> None:
+@contextmanager
+def staged_report(destination: Path | None, content: bytes):
+    if destination is None:
+        yield
+        return
+    if destination.is_dir():
+        raise IsADirectoryError(f"report path is a directory: {destination}")
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as file:
             temporary = Path(file.name)
             file.write(content)
+        yield
         os.replace(temporary, destination)
     finally:
         if temporary is not None:
@@ -66,10 +74,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         status, report = evaluate(sources)
         payload = json_bytes(report)
-        if args.report:
-            write_report(args.report, payload)
-        if args.release and status == 0:
-            publish(args.release, sources, payload)
+        with staged_report(args.report, payload):
+            if args.release and status == 0:
+                publish(args.release, sources, payload)
         if args.report is None:
             sys.stdout.buffer.write(payload)
         return status

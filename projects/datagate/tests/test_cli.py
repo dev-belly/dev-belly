@@ -82,6 +82,16 @@ class DataGateTest(unittest.TestCase):
         self.assertFalse(row_drift(50_000, 50_001, 0)["passed"])
         self.assertTrue(row_drift(8, 6, 25)["passed"])
 
+    def test_drift_from_an_explicitly_allowed_empty_baseline(self):
+        empty = self.write("zero.csv", BASELINE.read_bytes().splitlines()[0] + b"\n")
+        contract = self.write("empty-allowed.toml", CONTRACT.read_bytes().replace(b"min_rows = 1", b"min_rows = 0"))
+        unchanged = self.run_cli(empty, contract=contract, baseline=empty)
+        self.assertEqual(unchanged.returncode, 0)
+        self.assertEqual(json.loads(unchanged.stdout)["row_drift"]["change_percent"], "0.00")
+        grown = self.run_cli(PASSING, contract=contract, baseline=empty)
+        self.assertEqual(grown.returncode, 1)
+        self.assertIsNone(json.loads(grown.stdout)["row_drift"]["change_percent"])
+
     def test_tracks_multiline_records_and_rejects_unterminated_quotes(self):
         header = BASELINE.read_bytes().splitlines()[0]
         candidate = self.write(

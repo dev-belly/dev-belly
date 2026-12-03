@@ -61,11 +61,13 @@ java -jar target/spendgate-0.1.0.jar
 
 结账持有同一把预算期行锁，直到确认待审批数为零、已批准申请金额等于账面扣减和审批事件金额，且逐笔事件与申请状态一致。报表和导出使用 PostgreSQL 的可重复读事务，在同一个快照内核对并读取明细。Flyway V3 将原有申请归到原预算期，为已有批准记录回填事件金额。
 
+同一个审批人用相同参数重试结账或开账时，返回已经保存的结果。首次开账返回 201，重试返回 200，修改预算上限或结账说明的重试返回 409。
+
 登录通过会话 Cookie 保持，写请求提交 `GET /api/desk` 返回的 CSRF 请求头。服务默认绑定本机，账号和初始预算为演示配置。需要使用已有 PostgreSQL 时，可通过 `SPENDGATE_DB_URL`、`SPENDGATE_DB_USER` 和 `SPENDGATE_DB_PASSWORD` 指定连接，Flyway 负责建表和迁移。
 
 ## 验证
 
-先启动 Compose 数据库，并一次性创建测试数据库。13 项集成测试在独立临时 schema 中覆盖认证与隔离、重复提交、精确金额、两笔并发审批、同一申请的批准与撤回竞争、分页、月末结账和 V2 数据升级。
+先启动 Compose 数据库，并一次性创建测试数据库。集成测试在独立临时 schema 中覆盖认证与隔离、重复提交、精确金额、两笔并发审批、同一申请的批准与撤回竞争、分页、月末结账和 V2 数据升级。
 
 ~~~powershell
 docker compose exec -T db psql -U spendgate -d postgres -c "CREATE DATABASE spendgate_test"
@@ -73,5 +75,7 @@ mvn verify
 ~~~
 
 测试连接可用 `SPENDGATE_TEST_DB_URL`、`SPENDGATE_TEST_DB_USER` 和 `SPENDGATE_TEST_DB_PASSWORD` 覆盖。
+
+GitHub Actions 还会用 Chromium 跑一遍实际工作台，覆盖刷新、审批返回额度冲突、写入成功后读取失败、切换月份和窄屏布局。浏览器导出的 CSV 会进入 DataGate 做分组核对并复验 ZIP。
 
 [审批与预算事务](src/main/java/io/github/devbelly/spendgate/DeskService.java) · [月度结账与导出](src/main/java/io/github/devbelly/spendgate/BudgetPeriods.java) · [数据库迁移](src/main/resources/db/migration/V3__monthly_budget_periods.sql) · [集成测试](src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java)

@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.StringJoiner;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,18 +33,21 @@ class BudgetPeriods {
     }
 
     Budget find(String department, LocalDate period, boolean lock) {
-        var sql = "SELECT * FROM department_budget WHERE department = :department AND period_start = :period";
-        return scoped(sql + (lock ? " FOR UPDATE" : ""), department, period)
-                .query(this::mapBudget).optional()
+        return lookup(department, period, lock)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "找不到该预算期。"));
     }
 
-    Budget current(String department) {
+    private Optional<Budget> lookup(String department, LocalDate period, boolean lock) {
+        var sql = "SELECT * FROM department_budget WHERE department = :department AND period_start = :period";
+        return scoped(sql + (lock ? " FOR UPDATE" : ""), department, period)
+                .query(this::mapBudget).optional();
+    }
+
+    Optional<Budget> currentForUpdate(String department) {
         return db.sql("""
                 SELECT * FROM department_budget WHERE department = :department AND closed_at IS NULL FOR UPDATE
                 """)
-                .param("department", department).query(this::mapBudget).optional()
-                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "部门当前没有开放的预算期。"));
+                .param("department", department).query(this::mapBudget).optional();
     }
 
     void requireOpen(Budget budget) {
@@ -53,13 +57,22 @@ class BudgetPeriods {
     }
 
     @Transactional
-    public Budget open(Accounts.Employee employee, LocalDate period, long limitCents) {
+    public OpenResult open(Accounts.Employee employee, LocalDate period, long limitCents) {
         requireReviewer(employee);
         var latest = db.sql("""
                 SELECT * FROM department_budget WHERE department = :department
                 ORDER BY period_start DESC LIMIT 1 FOR UPDATE
                 """)
                 .param("department", employee.department()).query(this::mapBudget).single();
+        // A second statement sees a peer's commit after waiting on the previous period.
+        var existing = lookup(employee.department(), period, false);
+        if (existing.isPresent()) {
+            var previous = existing.get();
+            if (previous.limitCents() == limitCents && previous.openedBy().equals(employee.username())) {
+                return new OpenResult(previous, false);
+            }
+            throw new ResponseStatusException(CONFLICT, "该预算期已使用其他条件开启。");
+        }
         if (latest.closedAt() == null || !latest.periodStart().plusMonths(1).equals(period)) {
             throw new ResponseStatusException(CONFLICT, "结账后可开启下一个自然月。");
         }
@@ -71,13 +84,16 @@ class BudgetPeriods {
         if (inserted == 0) {
             throw new ResponseStatusException(CONFLICT, "预算期已开启，请刷新工作台。");
         }
-        return find(employee.department(), period, false);
+        return new OpenResult(find(employee.department(), period, false), true);
     }
 
     @Transactional
     public Budget close(Accounts.Employee employee, LocalDate period, String note) {
         requireReviewer(employee);
         var budget = find(employee.department(), period, true);
+        if (budget.closedAt() != null && employee.username().equals(budget.closedBy()) && note.equals(budget.closeNote())) {
+            return budget;
+        }
         requireOpen(budget);
         var totals = totals(employee.department(), period, budget);
         if (totals.pending() != 0) {
@@ -197,6 +213,8 @@ class BudgetPeriods {
 
     record Budget(LocalDate periodStart, long limitCents, long spentCents, String openedBy, OffsetDateTime openedAt,
                   String closedBy, OffsetDateTime closedAt, String closeNote) {}
+
+    record OpenResult(Budget budget, boolean created) {}
 
     record Totals(long requests, long pending, long approvedCents, long recordedCents, long eventCents, long eventMismatches,
                   boolean balanced) {}

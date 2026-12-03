@@ -38,6 +38,39 @@ jobs:
       - name: Verify SpendGate against PostgreSQL
         working-directory: projects/spendgate
         run: mvn -B -ntp verify
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Install Chromium for the browser checks
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Verify browser retries and the monthly export
+        working-directory: projects/spendgate
+        env:
+          SPENDGATE_DB_URL: jdbc:postgresql://127.0.0.1:5432/spendgate_test
+          SPENDGATE_DEMO_PASSWORD: spendgate-browser
+          SPENDGATE_PORT: '18080'
+          SPENDGATE_BROWSER_URL: http://127.0.0.1:18080
+        run: |
+          app_log="$RUNNER_TEMP/spendgate-browser.log"
+          java -jar target/spendgate-0.1.0.jar >"$app_log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS --max-time 1 "$SPENDGATE_BROWSER_URL/login" -o /dev/null 2>/dev/null; then
+              break
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              tail -n 50 "$app_log"
+              exit 1
+            fi
+            sleep 1
+          done
+          if ! python tests/browser_checks.py; then
+            tail -n 50 "$app_log"
+            exit 1
+          fi
 
   datagate:
     runs-on: ubuntu-latest
