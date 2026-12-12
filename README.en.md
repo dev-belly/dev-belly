@@ -9,7 +9,8 @@ CUFE undergraduate · Data Science & Big Data Technology · Current focus: full-
 ## Applications and APIs first
 
 Working toward a **summer 2027 development internship**, currently studying HTML, CSS and JavaScript.
-Explore the existing implementations, setup instructions and verification paths below.
+
+[Try CreditVintage in your browser](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000). Two scores each select 1,000 of 10,000 loans for review. The lists share 920 loans. Change the budget to see how many recorded 24-month charge-offs each score captures.
 
 | Project | Implemented behavior | Inspect |
 | --- | --- | --- |
