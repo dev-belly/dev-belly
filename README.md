@@ -9,7 +9,8 @@
 ## 先看应用与接口
 
 面向 **2027 年暑期开发实习**积累作品，当前系统学习 HTML、CSS 与 JavaScript。
-下面的入口可以直接查看现有实现、运行命令与验证方法。
+
+[在浏览器试用 CreditVintage](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh) · 从 10,000 笔贷款中各选 1,000 笔复核，两份名单有 920 笔重合。试着改一下名额，看看两种评分各能找到多少笔在 24 个月内发生核销的贷款。
 
 | 项目 | 已实现的开发能力 | 先看哪里 |
 | --- | --- | --- |
