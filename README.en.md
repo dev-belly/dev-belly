@@ -1,22 +1,27 @@
 # dev-belly
 
-**Connect interfaces, APIs and data in runnable applications.**
+**Full-stack developer in training · Summer 2027 internships**
 
-CUFE undergraduate · Data Science & Big Data Technology · Current focus: full-stack development
+Data Science and Big Data Technology undergraduate at Central University of Finance and Economics.
 
-[中文](README.md) · [Engineering overview](FOR_RECRUITERS.md) · [Data workbenches](#data-workbenches) · [Run a project](START_HERE.md) · [Project index](CATALOG.md)
+[中文](README.md) · [Engineering overview](FOR_RECRUITERS.md) · [Run locally](START_HERE.md) · [Project index](CATALOG.md) · [Data workbenches](#data-workbenches)
 
-## Applications and APIs first
+## Three ways to explore my work
 
-Working toward a **summer 2027 development internship**, currently studying HTML, CSS and JavaScript.
+- **React and TypeScript** · [Run Personal AI Chat](https://github.com/dev-belly/personal-ai-chat#先试用再连接模型) without a key. Save a conversation and reload it. [See how the UI handles interrupted replies](https://github.com/dev-belly/personal-ai-chat/blob/main/lib/chat-state.ts).
+- **Python and FastAPI** · [Open StatementTrace](https://dev-belly.github.io/StatementTrace/explorer/), choose Alphabet and move the filing cutoff back. The static snapshot hides unavailable figures. [Run the API locally](START_HERE.md#query-the-verified-financial-api).
+- **Java and PostgreSQL** · [Follow a budget request in SpendGate](projects/spendgate/README.md) from approval to month-end close. [Read the integration tests](projects/spendgate/src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java).
 
 [Try CreditVintage in your browser](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000). Two scores each select 1,000 of 10,000 loans for review. The lists share 920 loans. Change the budget to see how many recorded 24-month charge-offs each score captures.
+
+<details>
+<summary>More applications, source code and setup</summary>
 
 | Project | Implemented behavior | Inspect |
 | --- | --- | --- |
 | **[Personal AI Chat](https://github.com/dev-belly/personal-ai-chat)** | Next.js 16.4 / React 19.3 / TypeScript 7 / AI SDK 7, with Dexie history and unsaved-work prompts, Streamdown / Shiki streaming Markdown, and two provider protocols | [Setup](https://github.com/dev-belly/personal-ai-chat/blob/main/README.md) · [Local history](https://github.com/dev-belly/personal-ai-chat/blob/main/docs/LOCAL_CONVERSATIONS.zh-CN.md) · [Architecture](https://github.com/dev-belly/personal-ai-chat/blob/main/docs/ARCHITECTURE.zh-CN.md) |
-| **[StatementTrace](https://github.com/dev-belly/StatementTrace)** | Filter a verified financial snapshot by issuer and year, then trace free cash flow to its original filings through a FastAPI-backed explorer | [Online explorer](https://dev-belly.github.io/StatementTrace/explorer/) · [Run locally](START_HERE.md#query-the-verified-financial-api) · [Explorer code](https://github.com/dev-belly/StatementTrace/blob/main/src/statementtrace/data/explorer/explorer.js) |
-| **[CreditVintage](https://github.com/dev-belly/CreditVintage)** | Claim, resolve and reopen cases in a browser with SQLite event history and version checks for concurrent edits | [Online case demo](https://dev-belly.github.io/CreditVintage/review/) · [Run locally](START_HERE.md#creditvintage-review-workbench) · [Review code](https://github.com/dev-belly/CreditVintage/blob/main/src/creditvintage/reviews.py) |
+| **[StatementTrace](https://github.com/dev-belly/StatementTrace)** | Filter a verified financial snapshot by issuer and year, then trace free cash flow to its original filings in a static snapshot or via the local FastAPI service | [Online explorer](https://dev-belly.github.io/StatementTrace/explorer/) · [Run locally](START_HERE.md#query-the-verified-financial-api) · [Explorer code](https://github.com/dev-belly/StatementTrace/blob/main/src/statementtrace/data/explorer/explorer.js) |
+| **[CreditVintage](https://github.com/dev-belly/CreditVintage)** | Try 48 synthetic cases in one tab. The local server adds SQLite event history and checks for concurrent edits | [Online case demo](https://dev-belly.github.io/CreditVintage/review/) · [Run locally](START_HERE.md#creditvintage-review-workbench) · [Review code](https://github.com/dev-belly/CreditVintage/blob/main/src/creditvintage/reviews.py) |
 | **[WeCom Agent](https://github.com/dev-belly/wecom-agent-platform)** | React contract filters and FastAPI pagination with index-version checks and source page references | [Live demo](https://dev-belly.github.io/wecom-agent-platform/?view=contracts) · [API and tests](FOR_RECRUITERS.md#复核对账与合同查询) |
 | **[PITBridge](https://github.com/dev-belly/PITBridge)** | Browser interaction, URL state, JSON download and independent Python / SQLite replay | [Try it](https://dev-belly.github.io/PITBridge/try/) · [Replay](START_HERE.md#download-and-replay-your-browser-scenario) |
 | **[LedgerX](https://github.com/dev-belly/LedgerX)** | Import JSONL batches, inspect replay receipts and balanced postings, and download a reconciliation snapshot | [Local workbench](START_HERE.md#ledgerx-reconciliation-workbench) · [Batch implementation](https://github.com/dev-belly/LedgerX/blob/main/src/ledgerx/ingestion.py) |
@@ -25,6 +30,8 @@ Working toward a **summer 2027 development internship**, currently studying HTML
 Personal AI Chat starts with fixed local replies.
 
 Run [SpendGate](projects/spendgate/README.md) for concurrent approvals, month-end reconciliation and CSV export in Java and PostgreSQL. Use [DataGate](projects/datagate/README.md) to check the export against control totals and replay the accepted release.
+
+</details>
 
 ## Data workbenches
 

@@ -1,22 +1,27 @@
 # dev-belly
 
-**把界面、接口和数据处理连成可运行的应用。**
+**全栈开发 · 寻找 2027 年暑期开发实习**
 
-中央财经大学 · 数据科学与大数据技术本科在读 · 当前方向：全栈开发
+中央财经大学 · 数据科学与大数据技术本科在读
 
-[English](README.en.md) · [开发项目速览](FOR_RECRUITERS.md) · [数据工作台](#数据工作台) · [本地运行](START_HERE.md) · [全部项目](CATALOG.md)
+[English](README.en.md) · [开发项目速览](FOR_RECRUITERS.md) · [本地运行](START_HERE.md) · [全部项目](CATALOG.md) · [数据工作台](#数据工作台)
 
-## 先看应用与接口
+## 从三个场景看项目
 
-面向 **2027 年暑期开发实习**积累作品，当前系统学习 HTML、CSS 与 JavaScript。
+- **React 与 TypeScript** · [运行 Personal AI Chat](https://github.com/dev-belly/personal-ai-chat#先试用再连接模型)，无需密钥。保存对话后刷新页面，重新打开会话。还可以看[回复中断时如何处理消息状态](https://github.com/dev-belly/personal-ai-chat/blob/main/lib/chat-state.ts)。
+- **Python 与 FastAPI** · [打开 StatementTrace](https://dev-belly.github.io/StatementTrace/explorer/)，选中 Alphabet，把申报截止日调早，观察哪些金额当时还查不到。在线页面读取静态快照，[接口可在本地运行](START_HERE.md#query-the-verified-financial-api)。
+- **Java 与 PostgreSQL** · [跟着 SpendGate 走一遍预算审批](projects/spendgate/README.md)，从提交申请到月末结账，再看[集成测试如何核对金额](projects/spendgate/src/test/java/io/github/devbelly/spendgate/DeskIntegrationTest.java)。
 
 [在浏览器试用 CreditVintage](https://dev-belly.github.io/CreditVintage/score-compare/?example=sba&slots=1000#zh) · 从 10,000 笔贷款中各选 1,000 笔复核，两份名单有 920 笔重合。试着改一下名额，看看两种评分各能找到多少笔在 24 个月内发生核销的贷款。
+
+<details>
+<summary>展开查看应用列表、源码与运行步骤</summary>
 
 | 项目 | 已实现的开发能力 | 先看哪里 |
 | --- | --- | --- |
 | **[Personal AI Chat](https://github.com/dev-belly/personal-ai-chat)** | Next.js 16.4 / React 19.3 / TypeScript 7 / AI SDK 7；Dexie 多会话与草稿保护、Streamdown / Shiki 流式 Markdown、双模型协议 | [本地运行与工程说明](https://github.com/dev-belly/personal-ai-chat/blob/main/README.md) · [本机会话](https://github.com/dev-belly/personal-ai-chat/blob/main/docs/LOCAL_CONVERSATIONS.zh-CN.md) · [架构与协议](https://github.com/dev-belly/personal-ai-chat/blob/main/docs/ARCHITECTURE.zh-CN.md) |
-| **[StatementTrace](https://github.com/dev-belly/StatementTrace)** | 财报浏览器通过 FastAPI 按公司和财年读取固定快照，从自由现金流追到原始申报 | [在线财报浏览器](https://dev-belly.github.io/StatementTrace/explorer/) · [本地运行](START_HERE.md#query-the-verified-financial-api) · [页面实现](https://github.com/dev-belly/StatementTrace/blob/main/src/statementtrace/data/explorer/explorer.js) |
-| **[CreditVintage](https://github.com/dev-belly/CreditVintage)** | 网页领取、结案和重开复核任务，查看 SQLite 事件历史。版本检查防止两个标签页覆盖同一案件，底稿对账可追溯新增操作 | [在线案件复核台](https://dev-belly.github.io/CreditVintage/review/) · [本地运行](START_HERE.md#creditvintage-review-workbench) · [底稿对账](START_HERE.md#compare-two-creditvintage-deliveries) · [复核实现](https://github.com/dev-belly/CreditVintage/blob/main/src/creditvintage/reviews.py) |
+| **[StatementTrace](https://github.com/dev-belly/StatementTrace)** | 在线浏览器按公司和财年读取静态快照，从自由现金流追到原始申报 | [在线财报浏览器](https://dev-belly.github.io/StatementTrace/explorer/) · [本地运行](START_HERE.md#query-the-verified-financial-api) · [页面实现](https://github.com/dev-belly/StatementTrace/blob/main/src/statementtrace/data/explorer/explorer.js) |
+| **[CreditVintage](https://github.com/dev-belly/CreditVintage)** | 在线试用 48 个合成案件，操作仅保留在当前标签页。本地版用 SQLite 记录历史并检查并发修改 | [在线案件复核台](https://dev-belly.github.io/CreditVintage/review/) · [本地运行](START_HERE.md#creditvintage-review-workbench) · [底稿对账](START_HERE.md#compare-two-creditvintage-deliveries) · [复核实现](https://github.com/dev-belly/CreditVintage/blob/main/src/creditvintage/reviews.py) |
 | **[WeCom Agent](https://github.com/dev-belly/wecom-agent-platform)** | React 合同筛选与 FastAPI 分页，按索引版本保持结果一致，每条合同可查来源页码 | [在线试用](https://dev-belly.github.io/wecom-agent-platform/?view=contracts) · [接口与测试](FOR_RECRUITERS.md#复核对账与合同查询) |
 | **[PITBridge](https://github.com/dev-belly/PITBridge)** | 浏览器交互、URL 状态、JSON 下载与 Python / SQLite 独立重放 | [立即试用](https://dev-belly.github.io/PITBridge/try/) · [下载后重放](START_HERE.md#download-and-replay-your-browser-scenario) |
 | **[LedgerX](https://github.com/dev-belly/LedgerX)** | JSONL 批量导入、重复批次回执、逐笔复式分录和对账快照下载 | [本地对账工作台](START_HERE.md#ledgerx-reconciliation-workbench) · [导入与重放实现](https://github.com/dev-belly/LedgerX/blob/main/src/ledgerx/ingestion.py) |
@@ -25,6 +30,8 @@
 Personal AI Chat 的本地演示使用固定回复。
 
 用 [SpendGate 预算审批台](projects/spendgate/README.md) 跑通 Java / PostgreSQL 的并发审批、月末结账和明细导出，再用 [DataGate 数据契约](projects/datagate/README.md) 核对导出金额并生成可重放的交付包。
+
+</details>
 
 <a id="selected-work"></a>
 
